@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Трекер смен</title>
+
+  <!-- iOS Safari PWA настройки -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Трекер смен" />
+  <meta name="theme-color" content="#0b0e17" />
+
+  <!-- Иконка для iPhone и манифест в виде data URI -->
+  <link
+    rel="apple-touch-icon"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%237c5cff'/%3E%3Cstop offset='55%25' stop-color='%2338bdf8'/%3E%3Cstop offset='100%25' stop-color='%2310b981'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='180' height='180' rx='42' fill='url(%23g)'/%3E%3Crect x='22' y='22' width='136' height='136' rx='32' fill='rgba(10,14,23,0.35)' stroke='rgba(255,255,255,0.45)' stroke-width='2'/%3E%3Ctext x='90' y='112' text-anchor='middle' font-family='-apple-system,BlinkMacSystemFont,sans-serif' font-size='68' font-weight='700' fill='%23ffffff'%3E%E2%82%BD%3C/text%3E%3C/svg%3E"
+  />
+  <link
+    rel="manifest"
+    href="data:application/manifest+json,%7B%22name%22%3A%22%D0%A2%D1%80%D0%B5%D0%BA%D0%B5%D1%80%20%D1%81%D0%BC%D0%B5%D0%BD%22%2C%22short_name%22%3A%22%D0%A1%D0%BC%D0%B5%D0%BD%D1%8B%22%2C%22start_url%22%3A%22.%2F%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%230b0e17%22%2C%22theme_color%22%3A%22%230b0e17%22%7D"
+  />
+
+  <style>
+    :root {
+      --bg-dark: #090c14;
+      --glass-bg: rgba(255, 255, 255, 0.08);
+      --glass-bg-strong: rgba(255, 255, 255, 0.13);
+      --glass-border: rgba(255, 255, 255, 0.22);
+      --glass-highlight: rgba(255, 255, 255, 0.36);
+      --text-main: #f8fafc;
+      --text-muted: rgba(248, 250, 252, 0.68);
+      --accent-1: #8b5cf6;
+      --accent-2: #38bdf8;
+      --accent-3: #34d399;
+      --danger: #fb7185;
+      --shadow-glass: 0 18px 45px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+      --radius-xl: 28px;
+      --radius-lg: 20px;
+      --radius-md: 15px;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background: var(--bg-dark);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+      overflow-x: hidden;
+    }
+
+    /* Живой фон Liquid Glass */
+    .ambient-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      overflow: hidden;
+      pointer-events: none;
+      background:
+        radial-gradient(circle at 15% 15%, rgba(139, 92, 246, 0.34), transparent 45%),
+        radial-gradient(circle at 85% 20%, rgba(56, 189, 248, 0.28), transparent 42%),
+        radial-gradient(circle at 50% 88%, rgba(52, 211, 153, 0.22), transparent 48%),
+        linear-gradient(180deg, #090c14 0%, #0d1322 100%);
+    }
+
+    .orb {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(65px);
+      opacity: 0.65;
+      animation: floatOrb 14s ease-in-out infinite alternate;
+    }
+
+    .orb-1 {
+      width: 280px;
+      height: 280px;
+      top: -60px;
+      left: -50px;
+      background: rgba(139, 92, 246, 0.55);
+    }
+
+    .orb-2 {
+      width: 260px;
+      height: 260px;
+      top: 26%;
+      right: -70px;
+      background: rgba(56, 189, 248, 0.45);
+      animation-delay: -4s;
+    }
+
+    .orb-3 {
+      width: 300px;
+      height: 300px;
+      bottom: -90px;
+      left: 20%;
+      background: rgba(52, 211, 153, 0.35);
+      animation-delay: -8s;
+    }
+
+    @keyframes floatOrb {
+      0% { transform: translate(0, 0) scale(1); }
+      100% { transform: translate(24px, -28px) scale(1.08); }
+    }
+
+    .app {
+      position: relative;
+      z-index: 1;
+      max-width: 520px;
+      margin: 0 auto;
+      padding: calc(env(safe-area-inset-top) + 18px) 16px calc(env(safe-area-inset-bottom) + 36px);
+    }
+
+    .glass {
+      background: var(--glass-bg);
+      backdrop-filter: blur(24px) saturate(165%);
+      -webkit-backdrop-filter: blur(24px) saturate(165%);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--shadow-glass);
+      position: relative;
+    }
+
+    .glass::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.02) 45%, transparent 75%);
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .title-wrap h1 {
+      margin: 0;
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .title-wrap p {
+      margin: 3px 0 0;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .icon-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 11px 15px;
+      border-radius: 999px;
+      border: 1px solid var(--glass-border);
+      background: var(--glass-bg-strong);
+      color: var(--text-main);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      transition: transform 0.15s ease, background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.96);
+    }
+
+    .hero-card {
+      border-radius: var(--radius-xl);
+      padding: 22px;
+      margin-bottom: 14px;
+    }
+
+    .hero-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+    }
+
+    .label-muted {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .total-amount {
+      font-size: 40px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.05;
+    }
+
+    .goal-pill {
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-main);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .progress-track {
+      margin-top: 18px;
+      height: 12px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.09);
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, var(--accent-1), var(--accent-2), var(--accent-3));
+      transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .hero-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 10px;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .stat-card {
+      border-radius: var(--radius-lg);
+      padding: 16px;
+    }
+
+    .stat-value {
+      font-size: 21px;
+      font-weight: 700;
+      margin-top: 4px;
+    }
+
+    .section-card {
+      border-radius: var(--radius-xl);
+      padding: 18px;
+      margin-bottom: 14px;
+    }
+
+    .section-title {
+      margin: 0 0 12px;
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .quick-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .quick-btn {
+      padding: 14px 10px;
+      border-radius: var(--radius-md);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.15), rgba(255, 255, 255, 0.06));
+      color: var(--text-main);
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.14s ease, border-color 0.2s ease;
+    }
+
+    .quick-btn:active {
+      transform: scale(0.96);
+      border-color: var(--glass-highlight);
+    }
+
+    .form-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .input-glass {
+      flex: 1 1 130px;
+      min-width: 0;
+      padding: 13px 14px;
+      border-radius: var(--radius-md);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(9, 12, 20, 0.45);
+      color: var(--text-main);
+      font-size: 15px;
+      outline: none;
+    }
+
+    .input-glass::placeholder {
+      color: rgba(248, 250, 252, 0.42);
+    }
+
+    .input-glass:focus {
+      border-color: var(--accent-2);
+    }
+
+    .btn-primary {
+      padding: 13px 18px;
+      border-radius: var(--radius-md);
+      border: 1px solid rgba(255, 255, 255, 0.32);
+      background: linear-gradient(135deg, var(--accent-1), var(--accent-2));
+      color: #ffffff;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.14s ease, opacity 0.2s ease;
+    }
+
+    .btn-primary:active {
+      transform: scale(0.97);
+    }
+
+    .history-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .btn-ghost {
+      background: transparent;
+      border: none;
+      color: var(--danger);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 4px 6px;
+    }
+
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .shift-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 13px 14px;
+      border-radius: var(--radius-md);
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .shift-title {
+      font-size: 15px;
+      font-weight: 600;
+    }
+
+    .shift-time {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .shift-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .shift-amount {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--accent-3);
+      white-space: nowrap;
+    }
+
+    .del-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-muted);
+      font-size: 16px;
+      line-height: 1;
+      cursor: pointer;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 24px 12px;
+      color: var(--text-muted);
+      font-size: 14px;
+    }
+
+    .tip-banner {
+      border-radius: var(--radius-lg);
+      padding: 14px 16px;
+      font-size: 13px;
+      line-height: 1.45;
+      color: var(--text-muted);
+    }
+
+    .tip-banner strong {
+      color: var(--text-main);
+    }
+
+    /* Модалка цели */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      background: rgba(3, 6, 12, 0.65);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 390px;
+      border-radius: var(--radius-xl);
+      padding: 22px;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    .btn-secondary {
+      padding: 11px 16px;
+      border-radius: var(--radius-md);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-main);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="ambient-bg">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+  </div>
+
+  <main class="app">
+    <header class="header">
+      <div class="title-wrap">
+        <h1>Трекер смен</h1>
+        <p id="todayDateLabel">Сегодня</p>
+      </div>
+      <button class="icon-btn" id="openGoalBtn" type="button">Цель</button>
+    </header>
+
+    <section class="glass hero-card">
+      <div class="hero-top">
+        <div>
+          <div class="label-muted">Заработано за сегодня</div>
+          <div class="total-amount" id="totalToday">0 ₽</div>
+        </div>
+        <button class="goal-pill" id="goalBadgeBtn" type="button">Цель: 3 000 ₽</button>
+      </div>
+
+      <div class="progress-track">
+        <div class="progress-fill" id="progressBar"></div>
+      </div>
+
+      <div class="hero-meta">
+        <span id="progressPercent">0% цели</span>
+        <span id="remainingLabel">Осталось 3 000 ₽</span>
+      </div>
+    </section>
+
+    <section class="stats-row">
+      <div class="glass stat-card">
+        <div class="label-muted">Записей сегодня</div>
+        <div class="stat-value" id="entriesCount">0</div>
+      </div>
+      <div class="glass stat-card">
+        <div class="label-muted">Средняя запись</div>
+        <div class="stat-value" id="avgEntry">0 ₽</div>
+      </div>
+    </section>
+
+    <section class="glass section-card">
+      <h2 class="section-title">Быстрое добавление</h2>
+      <div class="quick-grid">
+        <button class="quick-btn" type="button" data-quick="500">+500 ₽</button>
+        <button class="quick-btn" type="button" data-quick="1000">+1 000 ₽</button>
+        <button class="quick-btn" type="button" data-quick="2000">+2 000 ₽</button>
+      </div>
+
+      <form class="form-row" id="customShiftForm">
+        <input
+          class="input-glass"
+          id="amountInput"
+          type="text"
+          inputmode="decimal"
+          placeholder="Сумма, ₽"
+          autocomplete="off"
+        />
+        <input
+          class="input-glass"
+          id="noteInput"
+          type="text"
+          placeholder="Комментарий (необязательно)"
+          maxlength="40"
+          autocomplete="off"
+        />
+        <button class="btn-primary" type="submit">Добавить</button>
+      </form>
+    </section>
+
+    <section class="glass section-card">
+      <div class="history-header">
+        <h2 class="section-title" style="margin: 0;">История за сегодня</h2>
+        <button class="btn-ghost" id="clearDayBtn" type="button">Очистить</button>
+      </div>
+      <div class="history-list" id="historyList"></div>
+    </section>
+
+    <div class="glass tip-banner">
+      <strong>Установка на iPhone:</strong> откройте страницу в <strong>Safari</strong>, нажмите кнопку
+      <strong>«Поделиться»</strong> и выберите <strong>«На экран „Домой“»</strong>. Данные хранятся
+      локально в памяти устройства.
+    </div>
+  </main>
+
+  <div class="modal-backdrop" id="goalModal" aria-hidden="true">
+    <div class="glass modal-card">
+      <h2 class="section-title">Дневная цель</h2>
+      <p class="label-muted">Укажите целевую сумму за день в рублях.</p>
+      <input
+        class="input-glass"
+        style="width: 100%;"
+        id="goalInput"
+        type="text"
+        inputmode="decimal"
+        placeholder="Например, 3500"
+      />
+      <div class="modal-actions">
+        <button class="btn-secondary" id="cancelGoalBtn" type="button">Отмена</button>
+        <button class="btn-primary" id="saveGoalBtn" type="button">Сохранить</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "shift_tracker_pwa_v1";
+
+    function getTodayKey() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, "0");
+      const d = String(now.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    }
+
+    function formatRub(val) {
+      const num = Number(val) || 0;
+      const hasDecimals = Math.abs(num % 1) > 0.001;
+      return `${num.toLocaleString("ru-RU", {
+        minimumFractionDigits: hasDecimals ? 1 : 0,
+        maximumFractionDigits: 2
+      })} ₽`;
+    }
+
+    function formatTime(isoStr) {
+      const d = new Date(isoStr);
+      return d.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+    }
+
+    function loadState() {
+      const todayKey = getTodayKey();
+      const fallback = {
+        goal: 3000,
+        days: {
+          [todayKey]: []
+        }
+      };
+
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return fallback;
+        const parsed = JSON.parse(raw);
+        const goal = Number(parsed.goal) > 0 ? Number(parsed.goal) : 3000;
+        const days = typeof parsed.days === "object" && parsed.days !== null ? parsed.days : {};
+        if (!Array.isArray(days[todayKey])) {
+          days[todayKey] = [];
+        }
+        return { goal, days };
+      } catch {
+        return fallback;
+      }
+    }
+
+    let state = loadState();
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.error("Ошибка сохранения в localStorage:", e);
+      }
+    }
+
+    function getTodayEntries() {
+      const key = getTodayKey();
+      if (!Array.isArray(state.days[key])) {
+        state.days[key] = [];
+      }
+      return state.days[key];
+    }
+
+    function addEntry(amount, note = "") {
+      const cleanAmount = Number(amount);
+      if (!Number.isFinite(cleanAmount) || cleanAmount <= 0) return;
+
+      const entries = getTodayEntries();
+      entries.unshift({
+        id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        amount: Math.round(cleanAmount * 100) / 100,
+        note: note.trim(),
+        createdAt: new Date().toISOString()
+      });
+      saveState();
+      render();
+    }
+
+    function deleteEntry(id) {
+      const key = getTodayKey();
+      state.days[key] = getTodayEntries().filter((item) => item.id !== id);
+      saveState();
+      render();
+    }
+
+    function clearToday() {
+      const key = getTodayKey();
+      state.days[key] = [];
+      saveState();
+      render();
+    }
+
+    function parseAmountInput(rawValue) {
+      const normalized = String(rawValue || "")
+        .replace(/\s+/g, "")
+        .replace(",", ".");
+      const num = Number(normalized);
+      return Number.isFinite(num) && num > 0 ? num : null;
+    }
+
+    function render() {
+      const now = new Date();
+      document.getElementById("todayDateLabel").textContent = now.toLocaleDateString("ru-RU", {
+        weekday: "long",
+        day: "numeric",
+        month: "long"
+      });
+
+      const entries = getTodayEntries();
+      const total = entries.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+      const goal = Number(state.goal) > 0 ? Number(state.goal) : 3000;
+      const pct = Math.min(100, Math.round((total / goal) * 100));
+      const remaining = Math.max(0, goal - total);
+      const avg = entries.length > 0 ? total / entries.length : 0;
+
+      document.getElementById("totalToday").textContent = formatRub(total);
+      document.getElementById("goalBadgeBtn").textContent = `Цель: ${formatRub(goal)}`;
+      document.getElementById("progressBar").style.width = `${pct}%`;
+      document.getElementById("progressPercent").textContent = `${pct}% цели`;
+      document.getElementById("remainingLabel").textContent =
+        remaining === 0 ? "Цель выполнена" : `Осталось ${formatRub(remaining)}`;
+
+      document.getElementById("entriesCount").textContent = String(entries.length);
+      document.getElementById("avgEntry").textContent = formatRub(avg);
+
+      const listEl = document.getElementById("historyList");
+      listEl.innerHTML = "";
+
+      if (entries.length === 0) {
+        listEl.innerHTML = `<div class="empty-state">Записей за сегодня пока нет. Добавьте смену выше.</div>`;
+        return;
+      }
+
+      entries.forEach((item) => {
+        const row = document.createElement("div");
+        row.className = "shift-item";
+
+        const left = document.createElement("div");
+        const title = document.createElement("div");
+        title.className = "shift-title";
+        title.textContent = item.note || "Смена / заказ";
+
+        const time = document.createElement("div");
+        time.className = "shift-time";
+        time.textContent = formatTime(item.createdAt);
+
+        left.append(title, time);
+
+        const right = document.createElement("div");
+        right.className = "shift-right";
+
+        const amount = document.createElement("div");
+        amount.className = "shift-amount";
+        amount.textContent = `+${formatRub(item.amount)}`;
+
+        const delBtn = document.createElement("button");
+        delBtn.className = "del-btn";
+        delBtn.type = "button";
+        delBtn.setAttribute("aria-label", "Удалить запись");
+        delBtn.textContent = "×";
+        delBtn.addEventListener("click", () => deleteEntry(item.id));
+
+        right.append(amount, delBtn);
+        row.append(left, right);
+        listEl.appendChild(row);
+      });
+    }
+
+    document.querySelectorAll("[data-quick]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const val = Number(btn.getAttribute("data-quick"));
+        addEntry(val, "Быстрое добавление");
+      });
+    });
+
+    document.getElementById("customShiftForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const amountEl = document.getElementById("amountInput");
+      const noteEl = document.getElementById("noteInput");
+      const parsed = parseAmountInput(amountEl.value);
+      if (!parsed) {
+        amountEl.focus();
+        return;
+      }
+      addEntry(parsed, noteEl.value);
+      amountEl.value = "";
+      noteEl.value = "";
+      amountEl.focus();
+    });
+
+    document.getElementById("clearDayBtn").addEventListener("click", () => {
+      if (getTodayEntries().length === 0) return;
+      clearToday();
+    });
+
+    const goalModal = document.getElementById("goalModal");
+    const goalInput = document.getElementById("goalInput");
+
+    function openGoalModal() {
+      goalInput.value = String(state.goal);
+      goalModal.classList.add("open");
+      goalModal.setAttribute("aria-hidden", "false");
+      setTimeout(() => goalInput.focus(), 50);
+    }
+
+    function closeGoalModal() {
+      goalModal.classList.remove("open");
+      goalModal.setAttribute("aria-hidden", "true");
+    }
+
+    document.getElementById("openGoalBtn").addEventListener("click", openGoalModal);
+    document.getElementById("goalBadgeBtn").addEventListener("click", openGoalModal);
+    document.getElementById("cancelGoalBtn").addEventListener("click", closeGoalModal);
+
+    goalModal.addEventListener("click", (e) => {
+      if (e.target === goalModal) closeGoalModal();
+    });
+
+    document.getElementById("saveGoalBtn").addEventListener("click", () => {
+      const parsed = parseAmountInput(goalInput.value);
+      if (!parsed) {
+        goalInput.focus();
+        return;
+      }
+      state.goal = Math.round(parsed * 100) / 100;
+      saveState();
+      closeGoalModal();
+      render();
+    });
+
+    render();
+  </script>
+</body>
+</html>
