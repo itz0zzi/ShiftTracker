@@ -1,0 +1,70 @@
+name: Build iOS IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "main" ]
+
+jobs:
+  build:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install xcodegen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: |
+          cat << 'EOF' > project.yml
+          name: ShiftTracker
+          options:
+            bundleIdPrefix: com.example
+            deploymentTarget:
+              iOS: "18.0"
+          targets:
+            ShiftTracker:
+              type: application
+              platform: iOS
+              sources:
+                - ShiftTracker
+              info:
+                path: ShiftTracker/Info.plist
+              settings:
+                base:
+                  PRODUCT_BUNDLE_IDENTIFIER: com.example.shifttracker
+                  SWIFT_VERSION: "6.0"
+                  CODE_SIGN_IDENTITY: ""
+                  CODE_SIGNING_REQUIRED: NO
+                  CODE_SIGNING_ALLOWED: NO
+          EOF
+          xcodegen generate
+
+      - name: Build app archive
+        run: |
+          xcodebuild archive \
+            -project ShiftTracker.xcodeproj \
+            -scheme ShiftTracker \
+            -configuration Release \
+            -destination "generic/platform=iOS" \
+            -archivePath "$RUNNER_TEMP/ShiftTracker.xcarchive" \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p "$RUNNER_TEMP/ipa_payload/Payload"
+          cp -R "$RUNNER_TEMP/ShiftTracker.xcarchive/Products/Applications/ShiftTracker.app" "$RUNNER_TEMP/ipa_payload/Payload/"
+          cd "$RUNNER_TEMP/ipa_payload"
+          zip -r "$RUNNER_TEMP/ShiftTracker.ipa" Payload
+          mkdir -p dist
+          cp "$RUNNER_TEMP/ShiftTracker.ipa" dist/ShiftTracker.ipa
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ShiftTracker-ipa
+          path: dist/ShiftTracker.ipa
